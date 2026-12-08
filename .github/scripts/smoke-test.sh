@@ -27,6 +27,7 @@ cleanup() {
         if [[ "$(adb get-state 2>/dev/null)" == device ]]; then
             timeout 10s adb shell dumpsys activity activities | tail -80 || true
             timeout 10s adb logcat -d -s AndroidRuntime ActivityManager ActivityTaskManager NotificationLauncher | tail -80 || true
+            timeout 10s adb logcat -b events -d -s am_anr | tail -20 || true
         fi
     fi
     kill "$emulator_pid" 2>/dev/null || true
@@ -46,6 +47,7 @@ done
 [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
 
 adb shell svc power stayon true
+adb shell locksettings set-disabled true
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb install app/build/outputs/apk/debug/app-debug.apk
@@ -77,7 +79,7 @@ for attempt in {1..15}; do
 done
 [[ "$(resumed)" == *"$package/.MainActivity"* ]]
 adb exec-out screencap -p > "$RUNNER_TEMP/notification-launcher.png"
-adb shell input keyevent KEYCODE_HOME
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME
 
 for attempt in {1..15}; do
     if [[ "$(resumed)" != *"$package/"* && -n "$(resumed)" ]]; then
