@@ -15,6 +15,11 @@ mkdir -p "$ANDROID_AVD_HOME"
 printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
     --name notification-test --package "$image" --device 'pixel_6'
 "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx notification-test
+# The Pixel 6 profile reserves more user data space than this test needs.
+config="$ANDROID_AVD_HOME/notification-test.avd/config.ini"
+sed -i '/^disk\.dataPartition\.size[[:space:]]*=/d' "$config"
+printf '\ndisk.dataPartition.size=2G\n' >> "$config"
+adb start-server
 "$ANDROID_HOME/emulator/emulator" -avd notification-test -no-window -no-snapshot \
     -no-audio -no-boot-anim -gpu swiftshader_indirect > "$emulator_log" 2>&1 &
 emulator_pid=$!
@@ -22,16 +27,21 @@ emulator_pid=$!
 cleanup() {
     if [[ "$1" != 0 ]]; then
         tail -80 "$emulator_log"
-        timeout 10s adb shell dumpsys activity activities | tail -80 || true
-        timeout 10s adb logcat -d -s AndroidRuntime ActivityTaskManager NotificationLauncher | tail -80 || true
+        if [[ "$(adb get-state 2>/dev/null)" == device ]]; then
+            timeout 10s adb shell dumpsys activity activities | tail -80 || true
+            timeout 10s adb logcat -d -s AndroidRuntime ActivityTaskManager NotificationLauncher | tail -80 || true
+        fi
     fi
     kill "$emulator_pid" 2>/dev/null || true
 }
 trap 'cleanup "$?"' EXIT
 
-timeout 240s adb wait-for-device
 for attempt in {1..120}; do
-    if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
+    if ! kill -0 "$emulator_pid" 2>/dev/null; then
+        echo 'The emulator stopped before Android finished booting.' >&2
+        exit 1
+    fi
+    if [[ "$(timeout 5s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
         break
     fi
     sleep 2
