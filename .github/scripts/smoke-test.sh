@@ -7,7 +7,9 @@ image='system-images;android-36;google_apis;x86_64'
 emulator_log="$RUNNER_TEMP/notification-emulator.log"
 
 sudo chmod a+rw /dev/kvm
-"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'emulator' "$image"
+"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'emulator' "$image"
+export PATH="$ANDROID_HOME/platform-tools:$PATH"
+adb version
 printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
     --name notification-test --package "$image" --device 'pixel_6'
 "$ANDROID_HOME/emulator/emulator" -avd notification-test -no-window -no-snapshot \
