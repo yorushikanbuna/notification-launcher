@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">通知即开</string>
+    <string name="setup_title">系统权限</string>
+    <string name="access_required">授权后即可在后台按规则打开应用。</string>
+    <string name="access_ready">权限已就绪，通知正文仅在本机匹配。</string>
+    <string name="listener_access">通知使用权</string>
+    <string name="overlay_access">显示在其他应用上层</string>
+    <string name="access_status">%1$s · %2$s</string>
+    <string name="granted">已开启</string>
+    <string name="missing">待开启</string>
+    <string name="settings_unavailable">此设备未提供对应的权限设置。</string>
+    <string name="rule_title">触发规则</string>
+    <string name="rule_enabled">启用规则</string>
+    <string name="source_app">通知来源</string>
+    <string name="keyword_label">正文包含</string>
+    <string name="keyword_hint">例如 你好</string>
+    <string name="target_app">打开应用</string>
+    <string name="choose_app">选择应用</string>
+    <string name="app_selection">%1$s  ›</string>
+    <string name="app_unavailable">%1$s（不可用）</string>
+    <string name="choose_source">选择通知来源</string>
+    <string name="choose_target">选择要打开的应用</string>
+    <string name="search_apps">搜索应用名称或包名</string>
+    <string name="no_apps">找不到符合条件的应用。</string>
+    <string name="save_rule">保存规则</string>
+    <string name="select_source_first">请选择通知来源。</string>
+    <string name="select_target_first">请选择要打开的应用。</string>
+    <string name="enter_keyword">请输入关键词。</string>
+    <string name="rule_saved">规则已保存</string>
+</resources>

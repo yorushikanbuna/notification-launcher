@@ -1,0 +1,40 @@
+name: Android APK
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Build and lint
+        run: ./gradlew --no-daemon :app:assembleDebug :app:lintDebug
+      - name: Verify notification trigger on Android 16
+        run: bash .github/scripts/smoke-test.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: notification-launcher-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: emulator-check
+          path: |
+            ${{ runner.temp }}/notification-launcher.png
+            ${{ runner.temp }}/notification-emulator.log
+          if-no-files-found: ignore

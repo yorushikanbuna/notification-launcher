@@ -1,0 +1,94 @@
+package com.yorushikanbuna.notificationlauncher;
+
+import android.app.Notification;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.service.notification.NotificationListenerService;
+import android.service.notification.StatusBarNotification;
+import android.util.Log;
+import android.util.LruCache;
+
+import java.util.List;
+
+public final class TriggerService extends NotificationListenerService {
+    private static final String TAG = "NotificationLauncher";
+
+    private record Body(String text, long timestamp) {}
+    private record Fingerprint(RuleStore.Rule rule, int textHash, long timestamp) {}
+
+    private final LruCache<String, Fingerprint> launched = new LruCache<>(128);
+    private RuleStore store;
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        store = new RuleStore(this);
+    }
+
+    @Override
+    public void onNotificationPosted(StatusBarNotification posted) {
+        RuleStore.Rule rule = store.load();
+        if (!rule.enabled() || !rule.isConfigured() || !rule.source().equals(posted.getPackageName())) {
+            return;
+        }
+
+        Notification notification = posted.getNotification();
+        if ((notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0) {
+            return;
+        }
+
+        Body body = readBody(notification);
+        if (body == null || !body.text().contains(rule.keyword())) {
+            launched.remove(posted.getKey());
+            return;
+        }
+
+        Fingerprint fingerprint = new Fingerprint(rule, body.text().hashCode(), body.timestamp());
+        if (fingerprint.equals(launched.get(posted.getKey())) || !Settings.canDrawOverlays(this)) {
+            return;
+        }
+
+        Intent launch = getPackageManager().getLaunchIntentForPackage(rule.target());
+        if (launch == null) {
+            return;
+        }
+
+        try {
+            startActivity(launch);
+            launched.put(posted.getKey(), fingerprint);
+        } catch (ActivityNotFoundException | SecurityException exception) {
+            // The target can disappear between resolving the intent and starting it.
+            Log.w(TAG, "Target activity could not be started", exception);
+        }
+    }
+
+    @Override
+    public void onNotificationRemoved(StatusBarNotification removed) {
+        launched.remove(removed.getKey());
+    }
+
+    @SuppressWarnings("deprecation") // The untyped Parcelable array API also works on Android 11–12.
+    private static Body readBody(Notification notification) {
+        Bundle extras = notification.extras;
+        if (extras == null) {
+            return null;
+        }
+
+        List<Notification.MessagingStyle.Message> messages = Notification.MessagingStyle.Message
+                .getMessagesFromBundleArray(extras.getParcelableArray(Notification.EXTRA_MESSAGES));
+        if (!messages.isEmpty()) {
+            // MessagingStyle carries the conversation history. Only evaluate the newest message.
+            Notification.MessagingStyle.Message latest = messages.get(messages.size() - 1);
+            CharSequence text = latest.getText();
+            return text == null ? null : new Body(text.toString(), latest.getTimestamp());
+        }
+
+        CharSequence text = extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
+        if (text == null || text.length() == 0) {
+            text = extras.getCharSequence(Notification.EXTRA_TEXT);
+        }
+        return text == null ? null : new Body(text.toString(), notification.when);
+    }
+}
