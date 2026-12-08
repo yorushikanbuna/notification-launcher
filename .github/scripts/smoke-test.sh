@@ -10,8 +10,11 @@ sudo chmod a+rw /dev/kvm
 "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'emulator' "$image"
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 adb version
+export ANDROID_AVD_HOME="$RUNNER_TEMP/notification-avd"
+mkdir -p "$ANDROID_AVD_HOME"
 printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
     --name notification-test --package "$image" --device 'pixel_6'
+"$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx notification-test
 "$ANDROID_HOME/emulator/emulator" -avd notification-test -no-window -no-snapshot \
     -no-audio -no-boot-anim -gpu swiftshader_indirect > "$emulator_log" 2>&1 &
 emulator_pid=$!
