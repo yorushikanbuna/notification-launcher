@@ -3,7 +3,7 @@ set -euo pipefail
 
 package=com.yorushikanbuna.notificationlauncher
 target=com.android.settings
-image='system-images;android-36;google_apis;x86_64'
+image='system-images;android-36;default;x86_64'
 emulator_log="$RUNNER_TEMP/notification-emulator.log"
 
 sudo chmod a+rw /dev/kvm
@@ -15,10 +15,7 @@ mkdir -p "$ANDROID_AVD_HOME"
 printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
     --name notification-test --package "$image" --device 'pixel_6'
 "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx notification-test
-# The Pixel 6 profile reserves more user data space than this test needs.
-config="$ANDROID_AVD_HOME/notification-test.avd/config.ini"
-sed -i '/^disk\.dataPartition\.size[[:space:]]*=/d' "$config"
-printf '\ndisk.dataPartition.size=2G\n' >> "$config"
+df -h "$ANDROID_AVD_HOME"
 adb start-server
 "$ANDROID_HOME/emulator/emulator" -avd notification-test -no-window -no-snapshot \
     -no-audio -no-boot-anim -gpu swiftshader_indirect > "$emulator_log" 2>&1 &
