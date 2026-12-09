@@ -50,6 +50,15 @@ adb shell svc power stayon true
 adb shell locksettings set-disabled true
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
+
+if [[ $# -eq 1 ]]; then
+    adb install "$1"
+    launch=$(adb shell am start -W -n "$package.release/$package.MainActivity")
+    printf '%s\n' "$launch"
+    grep -Fx 'Status: ok' <<< "$launch"
+    exit 0
+fi
+
 adb install app/build/outputs/apk/debug/app-debug.apk
 
 # Supply the rule directly because adb's notification sender has no launcher icon.

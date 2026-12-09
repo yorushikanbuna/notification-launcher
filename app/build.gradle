@@ -12,6 +12,14 @@ android {
         targetSdk 36
         versionCode 1
         versionName '1.0.0'
+        manifestPlaceholders.appLabel = '@string/app_name'
+    }
+
+    buildTypes {
+        release {
+            applicationIdSuffix '.release'
+            manifestPlaceholders.appLabel = '@string/app_release_name'
+        }
     }
 
     compileOptions {
