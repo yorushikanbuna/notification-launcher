@@ -1,5 +1,6 @@
 package com.yorushikanbuna.notificationlauncher;
 
+import android.annotation.SuppressLint;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -171,6 +172,7 @@ public final class TriggerService extends NotificationListenerService {
         }
     }
 
+    @SuppressLint("ForegroundServiceType") // This path only runs before Android defined service types in API 29.
     private void updateForegroundMonitor() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             return;
