@@ -70,9 +70,11 @@ adb shell -T "run-as $package sh -c 'cat > shared_prefs/rule.xml'" <<EOF
     <string name="keyword">你好</string>
     <string name="target">$target</string>
     <boolean name="enabled" value="true" />
+    <boolean name="return_home" value="true" />
 </map>
 EOF
 adb shell appops set "$package" SYSTEM_ALERT_WINDOW allow
+adb shell appops set "$package" GET_USAGE_STATS allow
 adb shell cmd notification allow_listener "$package/.TriggerService"
 adb shell am start -W -n "$package/.MainActivity"
 
@@ -106,13 +108,42 @@ for attempt in {1..5}; do
 done
 echo 'Keyword in the title only did not open the target app.'
 
+wait_for_target() {
+    for attempt in {1..20}; do
+        if [[ "$(resumed)" == *"$target/"* ]]; then
+            return 0
+        fi
+        sleep 1
+    done
+    echo 'The matching notification did not open the target app.' >&2
+    return 1
+}
+
+posted_at=$SECONDS
 adb shell cmd notification post -t 消息 match 对方说你好
-for attempt in {1..20}; do
-    if [[ "$(resumed)" == *"$target/"* ]]; then
-        echo 'A matching notification opened the target app from the background.'
-        exit 0
+wait_for_target
+echo 'A matching notification opened the target app from the background.'
+
+until [[ "$(resumed)" == "$home" ]]; do
+    if ((SECONDS - posted_at > 145)); then
+        echo 'The target app was still visible after the return timeout.' >&2
+        exit 1
     fi
-    sleep 1
+    sleep 2
 done
-echo 'The matching notification did not open the target app.' >&2
-exit 1
+if ((SECONDS - posted_at < 118)); then
+    echo 'The target app returned to Home before two minutes.' >&2
+    exit 1
+fi
+echo "Returned to Home after $((SECONDS - posted_at)) seconds."
+
+posted_at=$SECONDS
+adb shell cmd notification post -t 消息 match-again 再说一声你好
+wait_for_target
+adb shell am start -W -n "$package/.MainActivity"
+while ((SECONDS - posted_at < 130)); do
+    [[ "$(resumed)" == *"$package/.MainActivity"* ]]
+    sleep 2
+done
+[[ "$(resumed)" == *"$package/.MainActivity"* ]]
+echo 'Switching to a different app kept that app in the foreground after the timer expired.'

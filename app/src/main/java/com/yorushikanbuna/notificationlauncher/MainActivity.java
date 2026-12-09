@@ -34,6 +34,7 @@ public final class MainActivity extends Activity {
     private TextView accessMessage;
     private Button listenerAccess;
     private Button overlayAccess;
+    private Button usageAccess;
     private Button sourceButton;
     private Button targetButton;
     private EditText keyword;
@@ -93,6 +94,7 @@ public final class MainActivity extends Activity {
         accessMessage.setText(hasListener && hasOverlay ? R.string.access_ready : R.string.access_required);
         showAccess(listenerAccess, R.string.listener_access, hasListener);
         showAccess(overlayAccess, R.string.overlay_access, hasOverlay);
+        refreshUsageAccess();
         refreshSelections();
     }
 
@@ -169,7 +171,28 @@ public final class MainActivity extends Activity {
             refreshSelections();
         }));
         add(fields, targetButton, 6);
+
+        Switch returnHome = new Switch(this);
+        returnHome.setText(R.string.return_home);
+        returnHome.setTextColor(color(R.color.ink));
+        returnHome.setMinHeight(dp(48));
+        returnHome.setSwitchPadding(dp(8));
+        returnHome.setChecked(store.shouldReturnHome());
+        returnHome.setOnCheckedChangeListener((button, checked) -> {
+            store.setReturnHome(checked);
+            refreshUsageAccess();
+        });
+        add(fields, returnHome, 12);
+
+        usageAccess = button(R.color.paper, R.color.ink, Gravity.START, true);
+        usageAccess.setOnClickListener(view -> openSettings(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
+        add(fields, usageAccess, 6);
         return editor;
+    }
+
+    private void refreshUsageAccess() {
+        usageAccess.setVisibility(store.shouldReturnHome() ? View.VISIBLE : View.GONE);
+        showAccess(usageAccess, R.string.usage_access, ForegroundApps.hasUsageAccess(this));
     }
 
     private void saveRule() {

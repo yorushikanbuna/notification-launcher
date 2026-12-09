@@ -29,4 +29,12 @@ final class RuleStore {
     void setEnabled(boolean enabled) {
         preferences.edit().putBoolean("enabled", enabled).apply();
     }
+
+    boolean shouldReturnHome() {
+        return preferences.getBoolean("return_home", false);
+    }
+
+    void setReturnHome(boolean enabled) {
+        preferences.edit().putBoolean("return_home", enabled).apply();
+    }
 }

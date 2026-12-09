@@ -10,12 +10,14 @@
 
 可以随时改规则，或关闭「启用规则」暂停触发。匹配按包含关系进行，区分大小写。QQ 等来源应用需要开启新消息通知和通知正文预览。如果厂商系统另外限制后台弹出界面，也要在对应权限管理中允许「通知即开」后台启动应用。[Android 后台启动规则](https://developer.android.com/guide/components/activities/background-starts)
 
-规则保存在本机。应用在内存中匹配通知正文，无网络权限。
+要在打开目标应用后自动回到桌面，打开「2 分钟后返回桌面」，然后授权「使用情况访问权限」。目标应用在计时结束时仍在前台且屏幕已解锁，才会回到桌面。新的命中通知会重新计时。
+
+规则保存在本机。应用在内存中匹配通知正文，定时结束时在本机判断目标应用是否仍在前台。应用无网络权限。
 
 正式版和调试版可以并装。首次使用正式版时需要重新授权和保存规则。若两个版本都已设置同一条规则，可暂停旧版规则，避免两边同时触发。
 
 ## 构建与验证
 
-推送代码后，GitHub Actions 会执行 Android Lint，在 Android 16 模拟器检查通知命中后能否从后台打开目标应用，并上传 APK。也可在 **Actions → Android APK → Run workflow** 手动构建。
+推送代码后，GitHub Actions 会执行 Android Lint，在 Android 16 模拟器检查通知触发和定时返回桌面，并上传调试 APK。也可在 **Actions → Android APK → Run workflow** 手动构建。
 
 在 **Actions → Android Release → Run workflow** 输入与 `versionName` 对应的 `v` 标签，例如 `v1.0.0`。工作流使用仓库 Actions Secrets `ANDROID_RELEASE_KEYSTORE` 与 `ANDROID_RELEASE_PASSWORD` 签名，校验 APK 后创建标签并发布到 GitHub Releases。更新正式版时须增加 `versionCode` 并沿用签名密钥。

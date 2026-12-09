@@ -28,7 +28,7 @@ jobs:
           name: notification-launcher-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - name: Verify notification trigger on Android 16
+      - name: Verify notification trigger and timed return on Android 16
         run: bash .github/scripts/smoke-test.sh
       - uses: actions/upload-artifact@v6
         if: always()

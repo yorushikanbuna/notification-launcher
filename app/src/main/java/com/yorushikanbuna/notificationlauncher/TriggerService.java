@@ -4,6 +4,8 @@ import android.app.Notification;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
@@ -11,15 +13,20 @@ import android.util.Log;
 import android.util.LruCache;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 public final class TriggerService extends NotificationListenerService {
     private static final String TAG = "NotificationLauncher";
+    private static final long RETURN_DELAY_MILLIS = TimeUnit.MINUTES.toMillis(2);
 
     private record Body(String text, long timestamp) {}
     private record Fingerprint(RuleStore.Rule rule, int textHash, long timestamp) {}
+    private record PendingReturn(RuleStore.Rule rule, long observationStart) {}
 
     private final LruCache<String, Fingerprint> launched = new LruCache<>(128);
+    private final Handler returnTimer = new Handler(Looper.getMainLooper());
     private RuleStore store;
+    private PendingReturn pendingReturn;
 
     @Override
     public void onCreate() {
@@ -56,8 +63,10 @@ public final class TriggerService extends NotificationListenerService {
         }
 
         try {
+            long launchTime = System.currentTimeMillis();
             startActivity(launch);
             launched.put(posted.getKey(), fingerprint);
+            scheduleReturn(rule, launchTime);
         } catch (ActivityNotFoundException | SecurityException exception) {
             // The target can disappear between resolving the intent and starting it.
             Log.w(TAG, "Target activity could not be started", exception);
@@ -67,6 +76,51 @@ public final class TriggerService extends NotificationListenerService {
     @Override
     public void onNotificationRemoved(StatusBarNotification removed) {
         launched.remove(removed.getKey());
+    }
+
+    @Override
+    public void onListenerDisconnected() {
+        cancelReturn();
+    }
+
+    @Override
+    public void onDestroy() {
+        cancelReturn();
+        super.onDestroy();
+    }
+
+    private void scheduleReturn(RuleStore.Rule rule, long launchTime) {
+        // A new trigger can reuse an already visible activity without a new resume event.
+        long observationStart = pendingReturn != null && pendingReturn.rule().equals(rule)
+                ? pendingReturn.observationStart() : launchTime;
+        cancelReturn();
+        if (store.shouldReturnHome() && ForegroundApps.hasUsageAccess(this)) {
+            pendingReturn = new PendingReturn(rule, observationStart);
+            returnTimer.postDelayed(this::returnHome, RETURN_DELAY_MILLIS);
+        }
+    }
+
+    private void cancelReturn() {
+        returnTimer.removeCallbacksAndMessages(null);
+        pendingReturn = null;
+    }
+
+    private void returnHome() {
+        PendingReturn finished = pendingReturn;
+        pendingReturn = null;
+        if (!store.shouldReturnHome() || !finished.rule().equals(store.load())
+                || !Settings.canDrawOverlays(this)
+                || !ForegroundApps.isForeground(this, finished.rule().target(), finished.observationStart())) {
+            return;
+        }
+
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(home);
+        } catch (ActivityNotFoundException | SecurityException exception) {
+            Log.w(TAG, "Home activity could not be started", exception);
+        }
     }
 
     @SuppressWarnings("deprecation") // The untyped Parcelable array API also works on Android 11–12.

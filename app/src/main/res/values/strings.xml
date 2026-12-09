@@ -17,6 +17,8 @@
     <string name="keyword_label">正文包含</string>
     <string name="keyword_hint">例如 你好</string>
     <string name="target_app">打开应用</string>
+    <string name="return_home">2 分钟后返回桌面</string>
+    <string name="usage_access">使用情况访问权限</string>
     <string name="choose_app">选择应用</string>
     <string name="app_selection">%1$s  ›</string>
     <string name="app_unavailable">%1$s（不可用）</string>
