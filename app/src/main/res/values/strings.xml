@@ -31,6 +31,9 @@
     <string name="enter_keyword">请输入关键词。</string>
     <string name="rule_saved">规则已保存</string>
     <string name="notification_waiting">本次运行尚未收到所选来源的新通知。</string>
+    <string name="notification_listener_disconnected">通知监听尚未连接，请检查系统后台运行设置。</string>
+    <string name="monitor_channel">后台通知监听</string>
+    <string name="monitor_running">正在后台监听通知规则</string>
     <string name="notification_summary">收到通知汇总，正在等待消息正文。</string>
     <string name="notification_no_body">已收到通知，系统未提供消息正文。</string>
     <string name="notification_no_match">已收到通知，正文未匹配关键词。</string>

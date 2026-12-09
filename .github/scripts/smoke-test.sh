@@ -129,6 +129,23 @@ done
 home=$(resumed)
 [[ -n "$home" && "$home" != *"$package/"* && "$home" != *"$target/"* ]]
 
+monitor_is_running() {
+    local services
+    services=$(adb shell dumpsys activity services "$package")
+    grep -Fq 'isForeground=true' <<< "$services"
+}
+
+if ((android_api < 29)); then
+    for attempt in {1..15}; do
+        if monitor_is_running; then
+            break
+        fi
+        sleep 1
+    done
+    monitor_is_running
+    echo 'The notification listener stayed in foreground service mode while the app was on Home.'
+fi
+
 post_notification 你好 no-match 普通消息
 for attempt in {1..5}; do
     [[ "$(resumed)" == "$home" ]]
@@ -175,3 +192,18 @@ while ((SECONDS - posted_at < 130)); do
 done
 [[ "$(resumed)" == *"$package/.MainActivity"* ]]
 echo 'Switching to a different app kept that app in the foreground after the timer expired.'
+
+if ((android_api < 29)); then
+    adb shell cmd notification disallow_listener "$package/.TriggerService"
+    for attempt in {1..15}; do
+        if ! monitor_is_running; then
+            break
+        fi
+        sleep 1
+    done
+    if monitor_is_running; then
+        echo 'Foreground monitoring continued after notification access was revoked.' >&2
+        exit 1
+    fi
+    echo 'Revoking notification access stopped foreground monitoring.'
+fi

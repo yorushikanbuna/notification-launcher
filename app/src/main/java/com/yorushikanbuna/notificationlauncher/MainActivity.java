@@ -29,6 +29,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 public final class MainActivity extends Activity {
+    private final Runnable connectionObserver = this::refreshNotificationStatus;
     private RuleStore store;
     private String source;
     private String target;
@@ -88,6 +89,18 @@ public final class MainActivity extends Activity {
         super.onSaveInstanceState(state);
         state.putString("draft_source", source);
         state.putString("draft_target", target);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        TriggerService.addConnectionObserver(connectionObserver);
+    }
+
+    @Override
+    protected void onStop() {
+        TriggerService.removeConnectionObserver(connectionObserver);
+        super.onStop();
     }
 
     @Override
@@ -260,7 +273,11 @@ public final class MainActivity extends Activity {
     private void refreshNotificationStatus() {
         RuleStore.Rule rule = store.load();
         notificationStatus.setVisibility(rule.isConfigured() && rule.enabled() ? View.VISIBLE : View.GONE);
-        notificationStatus.setText(TriggerService.latestStatus(rule));
+        if (hasNotificationListenerAccess() && !TriggerService.isListenerConnected()) {
+            notificationStatus.setText(R.string.notification_listener_disconnected);
+        } else {
+            notificationStatus.setText(TriggerService.latestStatus(rule));
+        }
     }
 
     private void refreshSelections() {

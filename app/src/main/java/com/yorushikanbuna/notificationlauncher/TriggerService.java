@@ -1,9 +1,13 @@
 package com.yorushikanbuna.notificationlauncher;
 
 import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -15,12 +19,16 @@ import android.service.notification.StatusBarNotification;
 import android.util.Log;
 import android.util.LruCache;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 public final class TriggerService extends NotificationListenerService {
     private static final String TAG = "NotificationLauncher";
     private static final long RETURN_DELAY_MILLIS = TimeUnit.MINUTES.toMillis(2);
+    private static final String MONITOR_CHANNEL = "notification_monitor";
+    private static final int MONITOR_NOTIFICATION = 1;
 
     private record Body(String text, long timestamp) {}
     private record Fingerprint(RuleStore.Rule rule, int textHash, long timestamp) {}
@@ -28,11 +36,17 @@ public final class TriggerService extends NotificationListenerService {
     private record NotificationStatus(RuleStore.Rule rule, int message) {}
 
     private static NotificationStatus lastStatus;
+    private static boolean listenerConnected;
+    // Notification listener callbacks and Activity lifecycle callbacks run on the main thread.
+    private static final Set<Runnable> connectionObservers = new HashSet<>();
 
     private final LruCache<String, Fingerprint> launched = new LruCache<>(128);
     private final Handler returnTimer = new Handler(Looper.getMainLooper());
+    private final SharedPreferences.OnSharedPreferenceChangeListener monitorObserver =
+            (preferences, key) -> updateForegroundMonitor();
     private RuleStore store;
     private PendingReturn pendingReturn;
+    private boolean monitoringInForeground;
 
     static boolean needsOverlayPermission() {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q;
@@ -47,10 +61,30 @@ public final class TriggerService extends NotificationListenerService {
                 ? lastStatus.message() : R.string.notification_waiting;
     }
 
+    static boolean isListenerConnected() {
+        return listenerConnected;
+    }
+
+    static void addConnectionObserver(Runnable observer) {
+        connectionObservers.add(observer);
+    }
+
+    static void removeConnectionObserver(Runnable observer) {
+        connectionObservers.remove(observer);
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
         store = new RuleStore(this);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            store.registerListener(monitorObserver);
+        }
+    }
+
+    @Override
+    public void onListenerConnected() {
+        updateConnectionState(true);
     }
 
     @Override
@@ -112,13 +146,64 @@ public final class TriggerService extends NotificationListenerService {
 
     @Override
     public void onListenerDisconnected() {
+        updateConnectionState(false);
         cancelReturn();
     }
 
     @Override
     public void onDestroy() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            store.unregisterListener(monitorObserver);
+        }
+        updateConnectionState(false);
         cancelReturn();
         super.onDestroy();
+    }
+
+    private void updateConnectionState(boolean connected) {
+        if (listenerConnected == connected) {
+            return;
+        }
+        listenerConnected = connected;
+        updateForegroundMonitor();
+        for (Runnable observer : connectionObservers) {
+            observer.run();
+        }
+    }
+
+    private void updateForegroundMonitor() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            return;
+        }
+
+        RuleStore.Rule rule = store.load();
+        boolean shouldMonitor = listenerConnected && rule.enabled() && rule.isConfigured();
+        if (shouldMonitor == monitoringInForeground) {
+            return;
+        }
+        if (shouldMonitor) {
+            startForeground(MONITOR_NOTIFICATION, monitorNotification());
+        } else {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+        }
+        monitoringInForeground = shouldMonitor;
+    }
+
+    private Notification monitorNotification() {
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        manager.createNotificationChannel(new NotificationChannel(MONITOR_CHANNEL,
+                getString(R.string.monitor_channel), NotificationManager.IMPORTANCE_LOW));
+        Intent openSettings = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent settings = PendingIntent.getActivity(this, 0, openSettings, PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Builder(this, MONITOR_CHANNEL)
+                .setSmallIcon(R.drawable.ic_launcher)
+                .setContentTitle(getString(R.string.app_name))
+                .setContentText(getString(R.string.monitor_running))
+                .setContentIntent(settings)
+                .setCategory(Notification.CATEGORY_SERVICE)
+                .setOngoing(true)
+                .setShowWhen(false)
+                .build();
     }
 
     private void scheduleReturn(RuleStore.Rule rule, long launchTime) {

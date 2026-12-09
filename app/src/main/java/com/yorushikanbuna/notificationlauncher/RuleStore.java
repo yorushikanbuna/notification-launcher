@@ -37,4 +37,12 @@ final class RuleStore {
     void setReturnHome(boolean enabled) {
         preferences.edit().putBoolean("return_home", enabled).apply();
     }
+
+    void registerListener(SharedPreferences.OnSharedPreferenceChangeListener listener) {
+        preferences.registerOnSharedPreferenceChangeListener(listener);
+    }
+
+    void unregisterListener(SharedPreferences.OnSharedPreferenceChangeListener listener) {
+        preferences.unregisterOnSharedPreferenceChangeListener(listener);
+    }
 }
