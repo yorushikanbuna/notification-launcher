@@ -27,6 +27,6 @@ unset ANDROID_RELEASE_KEYSTORE
 # AGP aligns the unsigned release APK during packaging.
 "$build_tools/zipalign" -c -P 16 4 "$unsigned"
 "$build_tools/apksigner" sign --ks "$keystore" --ks-type PKCS12 \
-    --ks-key-alias notification-launcher --ks-pass env:ANDROID_RELEASE_PASSWORD \
+    --ks-pass env:ANDROID_RELEASE_PASSWORD \
     --out "$apk" "$unsigned"
 "$build_tools/apksigner" verify --verbose --print-certs "$apk"
