@@ -3,9 +3,11 @@ package com.yorushikanbuna.notificationlauncher;
 import android.app.Notification;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Parcelable;
 import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
@@ -123,20 +125,32 @@ public final class TriggerService extends NotificationListenerService {
         }
     }
 
-    @SuppressWarnings("deprecation") // The untyped Parcelable array API also works on Android 11–12.
+    @SuppressWarnings("deprecation") // The untyped Parcelable array API also works before Android 13.
     private static Body readBody(Notification notification) {
         Bundle extras = notification.extras;
         if (extras == null) {
             return null;
         }
 
-        List<Notification.MessagingStyle.Message> messages = Notification.MessagingStyle.Message
-                .getMessagesFromBundleArray(extras.getParcelableArray(Notification.EXTRA_MESSAGES));
-        if (!messages.isEmpty()) {
-            // MessagingStyle carries the conversation history. Only evaluate the newest message.
-            Notification.MessagingStyle.Message latest = messages.get(messages.size() - 1);
-            CharSequence text = latest.getText();
-            return text == null ? null : new Body(text.toString(), latest.getTimestamp());
+        // MessagingStyle carries the conversation history. Only evaluate the newest message.
+        Parcelable[] messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            List<Notification.MessagingStyle.Message> parsed = Notification.MessagingStyle.Message
+                    .getMessagesFromBundleArray(messages);
+            if (!parsed.isEmpty()) {
+                Notification.MessagingStyle.Message latest = parsed.get(parsed.size() - 1);
+                CharSequence text = latest.getText();
+                return text == null ? null : new Body(text.toString(), latest.getTimestamp());
+            }
+        } else if (messages != null) {
+            // Before Android 11 the decoder was hidden, but the message bundles used the same keys.
+            for (int index = messages.length - 1; index >= 0; index--) {
+                if (messages[index] instanceof Bundle latest && latest.containsKey("text")
+                        && latest.containsKey("time")) {
+                    CharSequence text = latest.getCharSequence("text");
+                    return text == null ? null : new Body(text.toString(), latest.getLong("time"));
+                }
+            }
         }
 
         CharSequence text = extras.getCharSequence(Notification.EXTRA_BIG_TEXT);

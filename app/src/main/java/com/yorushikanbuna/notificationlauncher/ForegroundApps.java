@@ -5,19 +5,20 @@ import android.app.KeyguardManager;
 import android.app.usage.UsageEvents;
 import android.app.usage.UsageStatsManager;
 import android.content.Context;
+import android.os.Build;
 import android.os.PowerManager;
 import android.os.Process;
 
 import java.util.Objects;
 
 final class ForegroundApps {
-    @SuppressWarnings("deprecation") // Available on all supported Android versions.
     static boolean hasUsageAccess(Context context) {
-        return context.getSystemService(AppOpsManager.class).unsafeCheckOpNoThrow(
+        return context.getSystemService(AppOpsManager.class).checkOpNoThrow(
                 AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.getPackageName())
                 == AppOpsManager.MODE_ALLOWED;
     }
 
+    @SuppressWarnings("deprecation") // The old event names map to ACTIVITY_RESUMED and ACTIVITY_PAUSED.
     static boolean isForeground(Context context, String target, long since) {
         if (!hasUsageAccess(context) || !context.getSystemService(PowerManager.class).isInteractive()
                 || context.getSystemService(KeyguardManager.class).isKeyguardLocked()) {
@@ -35,12 +36,13 @@ final class ForegroundApps {
         UsageEvents.Event event = new UsageEvents.Event();
         while (history.getNextEvent(event)) {
             int type = event.getEventType();
-            if (type == UsageEvents.Event.ACTIVITY_RESUMED) {
+            if (type == UsageEvents.Event.MOVE_TO_FOREGROUND) {
                 foregroundPackage = event.getPackageName();
                 foregroundActivity = event.getClassName();
-            } else if (type == UsageEvents.Event.KEYGUARD_SHOWN || type == UsageEvents.Event.SCREEN_NON_INTERACTIVE) {
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                    && (type == UsageEvents.Event.KEYGUARD_SHOWN || type == UsageEvents.Event.SCREEN_NON_INTERACTIVE)) {
                 return false;
-            } else if (type == UsageEvents.Event.ACTIVITY_PAUSED
+            } else if (type == UsageEvents.Event.MOVE_TO_BACKGROUND
                     && Objects.equals(foregroundPackage, event.getPackageName())
                     && Objects.equals(foregroundActivity, event.getClassName())) {
                 foregroundPackage = null;

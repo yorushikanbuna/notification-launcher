@@ -8,17 +8,15 @@ android {
 
     defaultConfig {
         applicationId 'com.yorushikanbuna.notificationlauncher'
-        minSdk 30
+        minSdk 26
         targetSdk 36
-        versionCode 1
-        versionName '1.0.0'
-        manifestPlaceholders.appLabel = '@string/app_name'
+        versionCode 2
+        versionName '1.0.1'
     }
 
     buildTypes {
         release {
             applicationIdSuffix '.release'
-            manifestPlaceholders.appLabel = '@string/app_release_name'
         }
     }
 

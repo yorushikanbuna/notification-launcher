@@ -3,7 +3,8 @@ set -euo pipefail
 
 package=com.yorushikanbuna.notificationlauncher
 target=com.android.settings
-image='system-images;android-36;default;x86_64'
+android_api=${ANDROID_TEST_API:-36}
+image="system-images;android-$android_api;default;x86_64"
 emulator_log="$RUNNER_TEMP/notification-emulator.log"
 
 sudo chmod a+rw /dev/kvm
@@ -52,10 +53,14 @@ adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 
 if [[ $# -eq 1 ]]; then
+    actual_api=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+    [[ "$actual_api" == "$android_api" ]]
+    echo "Installing the signed APK on Android API $actual_api."
     adb install "$1"
-    launch=$(adb shell am start -W -n "$package.release/$package.MainActivity")
+    launch=$(adb shell am start -W -n "$package.release/$package.MainActivity" | tr -d '\r')
     printf '%s\n' "$launch"
     grep -Fx 'Status: ok' <<< "$launch"
+    grep -Fx "Activity: $package.release/$package.MainActivity" <<< "$launch"
     exit 0
 fi
 

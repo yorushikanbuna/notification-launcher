@@ -12,6 +12,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.InputType;
@@ -51,12 +52,14 @@ public final class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
-        scroll.setOnApplyWindowInsetsListener((view, insets) -> {
-            Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
-                    | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-            view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
-            return insets;
-        });
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            scroll.setOnApplyWindowInsetsListener((view, insets) -> {
+                Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                return insets;
+            });
+        }
 
         LinearLayout page = column();
         page.setPadding(dp(24), dp(24), dp(24), dp(28));
@@ -87,15 +90,31 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        ComponentName service = new ComponentName(this, TriggerService.class);
-        boolean hasListener = getSystemService(NotificationManager.class)
-                .isNotificationListenerAccessGranted(service);
+        boolean hasListener = hasNotificationListenerAccess();
         boolean hasOverlay = Settings.canDrawOverlays(this);
         accessMessage.setText(hasListener && hasOverlay ? R.string.access_ready : R.string.access_required);
         showAccess(listenerAccess, R.string.listener_access, hasListener);
         showAccess(overlayAccess, R.string.overlay_access, hasOverlay);
         refreshUsageAccess();
         refreshSelections();
+    }
+
+    private boolean hasNotificationListenerAccess() {
+        ComponentName service = new ComponentName(this, TriggerService.class);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            return getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(service);
+        }
+
+        // Android 8.0 stores the approved components as a colon-delimited secure setting.
+        String listeners = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+        if (listeners != null) {
+            for (String entry : listeners.split(":")) {
+                if (service.equals(ComponentName.unflattenFromString(entry))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private LinearLayout permissions() {

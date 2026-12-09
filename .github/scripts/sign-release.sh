@@ -15,7 +15,7 @@ if grep -q '^application-debuggable' <<< "$badging"; then
     echo 'The release APK is debuggable.' >&2
     exit 1
 fi
-grep -E '^(package:|sdkVersion:|targetSdkVersion:)' <<< "$badging"
+grep -E '^(package:|application-label:|sdkVersion:|targetSdkVersion:)' <<< "$badging"
 
 : "${ANDROID_RELEASE_KEYSTORE:?Missing release keystore secret}"
 : "${ANDROID_RELEASE_PASSWORD:?Missing release password secret}"

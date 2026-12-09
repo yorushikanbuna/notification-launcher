@@ -34,16 +34,38 @@ jobs:
           ANDROID_RELEASE_KEYSTORE: ${{ secrets.ANDROID_RELEASE_KEYSTORE }}
           ANDROID_RELEASE_PASSWORD: ${{ secrets.ANDROID_RELEASE_PASSWORD }}
         run: bash .github/scripts/sign-release.sh
-      - name: Install and launch release APK on Android 16
-        run: bash .github/scripts/smoke-test.sh "$RUNNER_TEMP/notification-launcher-$RELEASE_TAG.apk"
       - uses: actions/upload-artifact@v6
         with:
           name: release-apk
           path: ${{ runner.temp }}/notification-launcher-${{ inputs.tag }}.apk
           if-no-files-found: error
 
-  publish:
+  verify:
     needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [26, 36]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-apk
+      - name: Install and launch release APK
+        env:
+          ANDROID_TEST_API: ${{ matrix.api }}
+        run: bash .github/scripts/smoke-test.sh "notification-launcher-$RELEASE_TAG.apk"
+
+  publish:
+    needs: verify
     runs-on: ubuntu-24.04
     permissions:
       contents: write
