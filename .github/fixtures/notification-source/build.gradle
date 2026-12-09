@@ -1,0 +1,13 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.yorushikanbuna.notificationfixture'
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 26
+        targetSdk 28
+    }
+}

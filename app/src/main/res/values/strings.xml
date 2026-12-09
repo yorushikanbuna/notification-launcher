@@ -30,4 +30,12 @@
     <string name="select_target_first">请选择要打开的应用。</string>
     <string name="enter_keyword">请输入关键词。</string>
     <string name="rule_saved">规则已保存</string>
+    <string name="notification_waiting">本次运行尚未收到所选来源的新通知。</string>
+    <string name="notification_summary">收到通知汇总，正在等待消息正文。</string>
+    <string name="notification_no_body">已收到通知，系统未提供消息正文。</string>
+    <string name="notification_no_match">已收到通知，正文未匹配关键词。</string>
+    <string name="notification_permission_needed">关键词已匹配，请开启「显示在其他应用上层」。</string>
+    <string name="notification_no_target">关键词已匹配，请重新选择要打开的应用。</string>
+    <string name="notification_launch_requested">关键词已匹配，已向系统请求打开目标应用。</string>
+    <string name="notification_launch_failed">关键词已匹配，系统未能打开目标应用。</string>
 </resources>

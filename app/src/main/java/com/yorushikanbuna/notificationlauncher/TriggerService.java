@@ -2,6 +2,7 @@ package com.yorushikanbuna.notificationlauncher;
 
 import android.app.Notification;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
@@ -24,11 +25,27 @@ public final class TriggerService extends NotificationListenerService {
     private record Body(String text, long timestamp) {}
     private record Fingerprint(RuleStore.Rule rule, int textHash, long timestamp) {}
     private record PendingReturn(RuleStore.Rule rule, long observationStart) {}
+    private record NotificationStatus(RuleStore.Rule rule, int message) {}
+
+    private static NotificationStatus lastStatus;
 
     private final LruCache<String, Fingerprint> launched = new LruCache<>(128);
     private final Handler returnTimer = new Handler(Looper.getMainLooper());
     private RuleStore store;
     private PendingReturn pendingReturn;
+
+    static boolean needsOverlayPermission() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q;
+    }
+
+    static boolean canLaunchFromBackground(Context context) {
+        return !needsOverlayPermission() || Settings.canDrawOverlays(context);
+    }
+
+    static int latestStatus(RuleStore.Rule rule) {
+        return lastStatus != null && lastStatus.rule().equals(rule)
+                ? lastStatus.message() : R.string.notification_waiting;
+    }
 
     @Override
     public void onCreate() {
@@ -45,32 +62,45 @@ public final class TriggerService extends NotificationListenerService {
 
         Notification notification = posted.getNotification();
         if ((notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0) {
+            if (latestStatus(rule) == R.string.notification_waiting) {
+                lastStatus = new NotificationStatus(rule, R.string.notification_summary);
+            }
             return;
         }
 
         Body body = readBody(notification);
         if (body == null || !body.text().contains(rule.keyword())) {
             launched.remove(posted.getKey());
+            int message = body == null || body.text().isEmpty()
+                    ? R.string.notification_no_body : R.string.notification_no_match;
+            lastStatus = new NotificationStatus(rule, message);
             return;
         }
 
         Fingerprint fingerprint = new Fingerprint(rule, body.text().hashCode(), body.timestamp());
-        if (fingerprint.equals(launched.get(posted.getKey())) || !Settings.canDrawOverlays(this)) {
+        if (fingerprint.equals(launched.get(posted.getKey()))) {
+            return;
+        }
+        if (!canLaunchFromBackground(this)) {
+            lastStatus = new NotificationStatus(rule, R.string.notification_permission_needed);
             return;
         }
 
         Intent launch = getPackageManager().getLaunchIntentForPackage(rule.target());
         if (launch == null) {
+            lastStatus = new NotificationStatus(rule, R.string.notification_no_target);
             return;
         }
 
         try {
             long launchTime = System.currentTimeMillis();
             startActivity(launch);
+            lastStatus = new NotificationStatus(rule, R.string.notification_launch_requested);
             launched.put(posted.getKey(), fingerprint);
             scheduleReturn(rule, launchTime);
         } catch (ActivityNotFoundException | SecurityException exception) {
             // The target can disappear between resolving the intent and starting it.
+            lastStatus = new NotificationStatus(rule, R.string.notification_launch_failed);
             Log.w(TAG, "Target activity could not be started", exception);
         }
     }
@@ -111,7 +141,7 @@ public final class TriggerService extends NotificationListenerService {
         PendingReturn finished = pendingReturn;
         pendingReturn = null;
         if (!store.shouldReturnHome() || !finished.rule().equals(store.load())
-                || !Settings.canDrawOverlays(this)
+                || !canLaunchFromBackground(this)
                 || !ForegroundApps.isForeground(this, finished.rule().target(), finished.observationStart())) {
             return;
         }

@@ -66,25 +66,48 @@ fi
 
 adb install app/build/outputs/apk/debug/app-debug.apk
 
-# Supply the rule directly because adb's notification sender has no launcher icon.
+source=com.android.shell
+resumed_field=topResumedActivity
+if ((android_api < 29)); then
+    # Android 8.1's notification shell command can grant access but cannot post notifications.
+    source=com.yorushikanbuna.notificationfixture
+    resumed_field=mResumedActivity
+    adb install .github/fixtures/notification-source/build/outputs/apk/debug/notification-fixture-debug.apk
+    adb shell appops set "$package" SYSTEM_ALERT_WINDOW ignore
+    adb shell appops get "$package" SYSTEM_ALERT_WINDOW
+else
+    adb shell appops set "$package" SYSTEM_ALERT_WINDOW allow
+fi
+
+# The test notification senders have no launcher icon.
 adb shell "run-as $package mkdir -p shared_prefs"
 adb shell -T "run-as $package sh -c 'cat > shared_prefs/rule.xml'" <<EOF
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <map>
-    <string name="source">com.android.shell</string>
+    <string name="source">$source</string>
     <string name="keyword">你好</string>
     <string name="target">$target</string>
     <boolean name="enabled" value="true" />
     <boolean name="return_home" value="true" />
 </map>
 EOF
-adb shell appops set "$package" SYSTEM_ALERT_WINDOW allow
 adb shell appops set "$package" GET_USAGE_STATS allow
 adb shell cmd notification allow_listener "$package/.TriggerService"
 adb shell am start -W -n "$package/.MainActivity"
 
 resumed() {
-    adb shell dumpsys activity activities | awk '/topResumedActivity/ { print }'
+    adb shell dumpsys activity activities | awk -v field="$resumed_field" 'index($0, field) { print }'
+}
+
+post_notification() {
+    if ((android_api < 29)); then
+        result=$(adb shell am broadcast -f 0x20 -n "$source/.PostNotification" \
+            --es title "$1" --es tag "$2" --es body "$3" | tr -d '\r')
+        printf '%s\n' "$result"
+        grep -Fx 'Broadcast completed: result=-1' <<< "$result"
+    else
+        adb shell cmd notification post -t "$1" "$2" "$3"
+    fi
 }
 
 for attempt in {1..15}; do
@@ -106,7 +129,7 @@ done
 home=$(resumed)
 [[ -n "$home" && "$home" != *"$package/"* && "$home" != *"$target/"* ]]
 
-adb shell cmd notification post -t 你好 no-match 普通消息
+post_notification 你好 no-match 普通消息
 for attempt in {1..5}; do
     [[ "$(resumed)" == "$home" ]]
     sleep 1
@@ -125,7 +148,7 @@ wait_for_target() {
 }
 
 posted_at=$SECONDS
-adb shell cmd notification post -t 消息 match 对方说你好
+post_notification 消息 match 对方说你好
 wait_for_target
 echo 'A matching notification opened the target app from the background.'
 
@@ -143,7 +166,7 @@ fi
 echo "Returned to Home after $((SECONDS - posted_at)) seconds."
 
 posted_at=$SECONDS
-adb shell cmd notification post -t 消息 match-again 再说一声你好
+post_notification 消息 match-again 再说一声你好
 wait_for_target
 adb shell am start -W -n "$package/.MainActivity"
 while ((SECONDS - posted_at < 130)); do

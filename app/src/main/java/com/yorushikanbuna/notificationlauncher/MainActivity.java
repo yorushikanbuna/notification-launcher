@@ -33,6 +33,7 @@ public final class MainActivity extends Activity {
     private String source;
     private String target;
     private TextView accessMessage;
+    private TextView notificationStatus;
     private Button listenerAccess;
     private Button overlayAccess;
     private Button usageAccess;
@@ -75,6 +76,8 @@ public final class MainActivity extends Activity {
         save.setText(R.string.save_rule);
         save.setOnClickListener(view -> saveRule());
         add(page, save, 20);
+        notificationStatus = text(0, 14, R.color.muted, false);
+        add(page, notificationStatus, 12);
 
         refreshSelections();
         page.requestFocus();
@@ -91,12 +94,21 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         boolean hasListener = hasNotificationListenerAccess();
-        boolean hasOverlay = Settings.canDrawOverlays(this);
-        accessMessage.setText(hasListener && hasOverlay ? R.string.access_ready : R.string.access_required);
+        boolean ready = hasListener && TriggerService.canLaunchFromBackground(this);
+        accessMessage.setText(ready ? R.string.access_ready : R.string.access_required);
         showAccess(listenerAccess, R.string.listener_access, hasListener);
-        showAccess(overlayAccess, R.string.overlay_access, hasOverlay);
+        showAccess(overlayAccess, R.string.overlay_access, Settings.canDrawOverlays(this));
         refreshUsageAccess();
         refreshSelections();
+        refreshNotificationStatus();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && notificationStatus != null) {
+            refreshNotificationStatus();
+        }
     }
 
     private boolean hasNotificationListenerAccess() {
@@ -130,6 +142,7 @@ public final class MainActivity extends Activity {
         add(panel, listenerAccess, 13);
 
         overlayAccess = button(R.color.teal_light, R.color.ink, Gravity.START, false);
+        overlayAccess.setVisibility(TriggerService.needsOverlayPermission() ? View.VISIBLE : View.GONE);
         overlayAccess.setOnClickListener(view -> openSettings(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                 Uri.fromParts("package", getPackageName(), null))));
         add(panel, overlayAccess, 7);
@@ -149,7 +162,10 @@ public final class MainActivity extends Activity {
         enabled.setSwitchPadding(dp(8));
         enabled.setEnabled(saved.isConfigured());
         enabled.setChecked(saved.isConfigured() && saved.enabled());
-        enabled.setOnCheckedChangeListener((button, checked) -> store.setEnabled(checked));
+        enabled.setOnCheckedChangeListener((button, checked) -> {
+            store.setEnabled(checked);
+            refreshNotificationStatus();
+        });
         heading.addView(enabled);
         editor.addView(heading);
 
@@ -237,7 +253,14 @@ public final class MainActivity extends Activity {
         enabled.setChecked(saved.enabled());
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(keyword.getWindowToken(), 0);
         keyword.clearFocus();
+        refreshNotificationStatus();
         toast(R.string.rule_saved);
+    }
+
+    private void refreshNotificationStatus() {
+        RuleStore.Rule rule = store.load();
+        notificationStatus.setVisibility(rule.isConfigured() && rule.enabled() ? View.VISIBLE : View.GONE);
+        notificationStatus.setText(TriggerService.latestStatus(rule));
     }
 
     private void refreshSelections() {
