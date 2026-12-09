@@ -194,6 +194,30 @@ done
 echo 'Switching to a different app kept that app in the foreground after the timer expired.'
 
 if ((android_api < 29)); then
+    hierarchy=/sdcard/notification-launcher-window.xml
+    adb shell uiautomator dump "$hierarchy"
+    overlay_center=$(adb exec-out cat "$hierarchy" | python3 -c '
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+resource = f"{sys.argv[1]}:id/overlay_settings"
+button = next(node for node in ET.parse(sys.stdin).iter("node") if node.get("resource-id") == resource)
+left, top, right, bottom = map(int, re.findall(r"\d+", button.get("bounds")))
+print((left + right) // 2, (top + bottom) // 2)
+' "$package")
+    read -r overlay_x overlay_y <<< "$overlay_center"
+    adb shell input tap "$overlay_x" "$overlay_y"
+    overlay_screen='com.android.settings/.Settings$AppDrawOverlaySettingsActivity'
+    for attempt in {1..15}; do
+        if [[ "$(resumed)" == *"$overlay_screen"* ]]; then
+            break
+        fi
+        sleep 1
+    done
+    [[ "$(resumed)" == *"$overlay_screen"* ]]
+    echo 'The optional overlay button opened Android settings for the app.'
+
     adb shell cmd notification disallow_listener "$package/.TriggerService"
     for attempt in {1..15}; do
         if ! monitor_is_running; then

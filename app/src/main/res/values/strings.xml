@@ -6,9 +6,10 @@
     <string name="access_ready">权限已就绪，通知正文仅在本机匹配。</string>
     <string name="listener_access">通知使用权</string>
     <string name="overlay_access">显示在其他应用上层</string>
+    <string name="overlay_access_optional">悬浮窗权限（可选）</string>
     <string name="access_status">%1$s · %2$s</string>
     <string name="granted">已开启</string>
-    <string name="missing">待开启</string>
+    <string name="missing">未开启</string>
     <string name="settings_unavailable">此设备未提供对应的权限设置。</string>
     <string name="rule_title">触发规则</string>
     <string name="rule_enabled">启用规则</string>

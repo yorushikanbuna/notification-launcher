@@ -9,6 +9,7 @@
     <color name="teal_light">#D4EBE4</color>
 
     <item name="keyword_input" type="id" />
+    <item name="overlay_settings" type="id" />
 
     <style name="AppThemeBase" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>

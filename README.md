@@ -14,6 +14,8 @@
 
 Android 8 和 9 会在规则启用且监听已连接时显示「正在后台监听通知规则」，以通知用户后台监听正在运行。关闭「启用规则」会停止这条常驻通知。部分厂商系统还需在系统后台管理中允许「通知即开」和消息来源应用在后台运行。
 
+如果 Android 8 或 9 上已匹配消息，但厂商系统没有切到目标应用，可以通过「系统权限 → 悬浮窗权限（可选）」进入系统授权页排查。系统未提供此授权页时会打开「通知即开」的应用信息。
+
 要在打开目标应用后自动回到桌面，打开「2 分钟后返回桌面」，然后授权「使用情况访问权限」。目标应用在计时结束时仍在前台且屏幕已解锁，才会回到桌面。新的命中通知会重新计时。
 
 规则保存在本机。应用在内存中匹配通知正文，定时结束时在本机判断目标应用是否仍在前台。应用无网络权限。
@@ -24,4 +26,4 @@ Android 8 和 9 会在规则启用且监听已连接时显示「正在后台监�
 
 推送代码后，GitHub Actions 会执行 Android Lint，在 Android 8.1 和 Android 16 模拟器检查通知触发和定时返回桌面，并上传调试 APK。也可在 **Actions → Android APK → Run workflow** 手动构建。
 
-在 **Actions → Android Release → Run workflow** 输入与 `versionName` 对应的 `v` 标签，例如 `v1.0.3`。工作流使用仓库 Actions Secrets `ANDROID_RELEASE_KEYSTORE` 与 `ANDROID_RELEASE_PASSWORD` 签名，在 Android 8.0 和 Android 16 模拟器验证安装启动后发布到 GitHub Releases。更新正式版时须增加 `versionCode` 并沿用签名密钥。
+在 **Actions → Android Release → Run workflow** 输入与 `versionName` 对应的 `v` 标签，例如 `v1.0.4`。工作流使用仓库 Actions Secrets `ANDROID_RELEASE_KEYSTORE` 与 `ANDROID_RELEASE_PASSWORD` 签名，在 Android 8.0 和 Android 16 模拟器验证安装启动后发布到 GitHub Releases。更新正式版时须增加 `versionCode` 并沿用签名密钥。

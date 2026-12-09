@@ -110,7 +110,9 @@ public final class MainActivity extends Activity {
         boolean ready = hasListener && TriggerService.canLaunchFromBackground(this);
         accessMessage.setText(ready ? R.string.access_ready : R.string.access_required);
         showAccess(listenerAccess, R.string.listener_access, hasListener);
-        showAccess(overlayAccess, R.string.overlay_access, Settings.canDrawOverlays(this));
+        int overlayLabel = TriggerService.needsOverlayPermission()
+                ? R.string.overlay_access : R.string.overlay_access_optional;
+        showAccess(overlayAccess, overlayLabel, Settings.canDrawOverlays(this));
         refreshUsageAccess();
         refreshSelections();
         refreshNotificationStatus();
@@ -155,9 +157,8 @@ public final class MainActivity extends Activity {
         add(panel, listenerAccess, 13);
 
         overlayAccess = button(R.color.teal_light, R.color.ink, Gravity.START, false);
-        overlayAccess.setVisibility(TriggerService.needsOverlayPermission() ? View.VISIBLE : View.GONE);
-        overlayAccess.setOnClickListener(view -> openSettings(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.fromParts("package", getPackageName(), null))));
+        overlayAccess.setId(R.id.overlay_settings);
+        overlayAccess.setOnClickListener(view -> openOverlaySettings());
         add(panel, overlayAccess, 7);
         return panel;
     }
@@ -307,8 +308,17 @@ public final class MainActivity extends Activity {
     private void openSettings(Intent intent) {
         try {
             startActivity(intent);
-        } catch (ActivityNotFoundException exception) {
+        } catch (ActivityNotFoundException | SecurityException exception) {
             toast(R.string.settings_unavailable);
+        }
+    }
+
+    private void openOverlaySettings() {
+        Uri app = Uri.fromParts("package", getPackageName(), null);
+        try {
+            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, app));
+        } catch (ActivityNotFoundException | SecurityException exception) {
+            openSettings(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app));
         }
     }
 
